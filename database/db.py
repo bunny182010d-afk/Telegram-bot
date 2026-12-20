@@ -109,7 +109,7 @@ class Database:
     # Startup pe file se DB me wapas load hote hain, isliye redeploy pe nahi jaate.
     @property
     def store_path(self):
-        return getattr(config, "STORE_PATH", os.path.join(
+        return getattr(config, "STORE_PATH", "") or (os.path.join(
             os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "store.json"))
 
     async def _import_store(self):

@@ -55,7 +55,10 @@ TIMEZONE = "Asia/Kolkata"
 MAIN_GROUP_USERNAME = "@epic_india"
 CHANNEL_URL = "https://t.me/epic_india"
 SUPPORT_USERNAME = "@E_admi_n"
-DB_PATH = "epic_bot.db"
+# Railway volume mount path set karo (e.g. DATA_DIR=/data) taaki redeploy pe data na jaye.
+DATA_DIR = os.environ.get("DATA_DIR", "")
+DB_PATH = os.path.join(DATA_DIR, "epic_bot.db") if DATA_DIR else "epic_bot.db"
+STORE_PATH = os.path.join(DATA_DIR, "store.json") if DATA_DIR else ""
 
 # ==========================================================
 # 5) TEXTS

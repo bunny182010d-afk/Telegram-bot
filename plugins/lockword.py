@@ -131,6 +131,10 @@ async def unlock_word(client: Client, message):
 @Client.on_message(filters.private & filters.command(["list"]), group=0)
 async def dm_list(client: Client, message):
     if not await _allowed(client, message, _target_chat(message)):
+        await message.reply_text(
+            "⛔ Aap allowed nahi ho. Railway me OWNER_ID apni Telegram ID pe set karo "
+            f"(aapki ID: <code>{message.from_user.id}</code>)."
+        )
         return
     await locked_list(client, message)
 
@@ -141,10 +145,15 @@ async def locked_list(client: Client, message):
     if not words:
         await message.reply_text("📭 Koi locked word nahi hai.")
         return
-    shown = words[:MAX_LIST]
-    more = "" if len(words) <= MAX_LIST else f"\n\n… +{len(words) - MAX_LIST} more"
-    await message.reply_text(
-        f"<b>🔒 Locked words ({len(words)})</b>\n\n"
-        + ", ".join(f"<code>{w}</code>" for w in shown)
-        + more
-    )
+    # saare words dikhao; Telegram limit (4096) se bachne ke liye chunks me
+    chunks, cur = [], ""
+    for w in words:
+        item = f"<code>{w}</code>, "
+        if len(cur) + len(item) > 3500:
+            chunks.append(cur)
+            cur = ""
+        cur += item
+    chunks.append(cur)
+    for n, c in enumerate(chunks):
+        head = f"<b>🔒 Locked words ({len(words)})</b>\n\n" if n == 0 else ""
+        await message.reply_text(head + c.rstrip(", "))

@@ -60,6 +60,12 @@ async def _boot(app: Client):
         LOGGER.info(" Night lock  : %s:00 - %s:00 IST",
                     config.NIGHT_START_HOUR, config.NIGHT_END_HOUR)
         LOGGER.info("=" * 54)
+        if config.LOG_CHANNEL_ID:
+            try:
+                await app.send_message(config.LOG_CHANNEL_ID, "✅ <b>Bot started</b> — log channel connected.")
+            except Exception as e:
+                LOGGER.error("LOG CHANNEL FAIL (%s): %s — bot ko log channel me admin banao "
+                             "aur LOG_CHANNEL_ID check karo (-100...).", config.LOG_CHANNEL_ID, e)
         await idle()
 
 
