@@ -227,7 +227,8 @@ def word_in_text(text: str, word: str) -> bool:
     return re.search(pattern, text, re.IGNORECASE | re.UNICODE) is not None
 
 
-NIGHT_MEDIA_ATTRS = ("photo", "video", "animation", "sticker", "document", "video_note")
+NIGHT_MEDIA_ATTRS = ("photo", "video", "animation", "sticker", "document", "video_note",
+                    "audio", "voice")
 
 
 def media_kind(message: Message) -> str:

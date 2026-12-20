@@ -47,6 +47,30 @@ NIGHT_NOTICE = (
 )
 
 
+async def _delete(message, why: str) -> bool:
+    try:
+        await message.delete()
+        return True
+    except Exception as exc:
+        logger.warning(
+            "delete failed in %s (%s): %s - bot ko 'Delete messages' admin right do",
+            message.chat.id, why, exc,
+        )
+        return False
+
+
+def _msg_has_link(message) -> bool:
+    text = message.text or message.caption or ""
+    if has_link(text):
+        return True
+    entities = (message.entities or []) + (message.caption_entities or [])
+    for ent in entities:
+        name = getattr(ent.type, "name", str(ent.type)).upper()
+        if name in ("URL", "TEXT_LINK"):
+            return True
+    return bool(getattr(message, "web_page", None))
+
+
 @Client.on_message(filters.group & ~filters.service, group=1)
 async def guard(client: Client, message):
     user = message.from_user
@@ -108,12 +132,11 @@ async def guard(client: Client, message):
             )
         return
 
-    # ------------------------------------------------ night lock
+    # ------------------------------------------------ night lock (media + links, NO warn)
     if settings.get("nightlock") and is_night_now():
-        kind = media_kind(message)
+        kind = media_kind(message) or ("link" if _msg_has_link(message) else "")
         if kind:
-            try:
-                await message.delete()
+            if await _delete(message, "night lock"):
                 await send_log(
                     client,
                     "🌙 <b>MESSAGE DELETED (NIGHT LOCK)</b>\n\n"
@@ -122,8 +145,6 @@ async def guard(client: Client, message):
                     f"📦 <b>Type:</b> {kind}\n"
                     f"🕒 <b>Time:</b> {now_str()}",
                 )
-            except Exception:
-                pass
             try:
                 notice = await client.send_message(
                     chat_id,
@@ -150,24 +171,26 @@ async def guard(client: Client, message):
         locked = []
     for word in locked:
         if word_in_text(text, word):
+            await _delete(message, "locked word")
             await warn_user(
                 client,
                 chat_id,
                 user,
                 f"sent a banned word -{word}-",
-                reply_to_message_id=message.id,
+                reply_to_message_id=None,
                 chat_title=chat_title,
             )
             return
 
     # ------------------------------------------------ anti link / URL
-    if settings.get("antilink") and has_link(text):
+    if settings.get("antilink") and _msg_has_link(message):
+        await _delete(message, "link")
         await warn_user(
             client,
             chat_id,
             user,
             "sent URL",
-            reply_to_message_id=message.id,
+            reply_to_message_id=None,
             chat_title=chat_title,
         )
         return
@@ -180,7 +203,7 @@ async def guard(client: Client, message):
             chat_id,
             user,
             "flood",
-            reply_to_message_id=message.id,
+            reply_to_message_id=None,
             chat_title=chat_title,
         )
         return
@@ -195,7 +218,7 @@ async def guard(client: Client, message):
                 chat_id,
                 user,
                 "flood",
-                reply_to_message_id=message.id,
+                reply_to_message_id=None,
                 chat_title=chat_title,
             )
             return
