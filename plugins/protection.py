@@ -48,6 +48,14 @@ NIGHT_NOTICE = (
 
 
 @Client.on_message(filters.group & ~filters.service, group=1)
+async def _delete_offending(message):
+    """Warn ke baad restricted message/link delete karo."""
+    try:
+        await message.delete()
+    except Exception:
+        logger.info("could not delete offending message %s", message.id)
+
+
 async def guard(client: Client, message):
     user = message.from_user
     if not user or user.is_self:
@@ -158,6 +166,7 @@ async def guard(client: Client, message):
                 reply_to_message_id=message.id,
                 chat_title=chat_title,
             )
+            await _delete_offending(message)
             return
 
     # ------------------------------------------------ anti link / URL
@@ -170,6 +179,7 @@ async def guard(client: Client, message):
             reply_to_message_id=message.id,
             chat_title=chat_title,
         )
+        await _delete_offending(message)
         return
 
     # ------------------------------------------------ too long
