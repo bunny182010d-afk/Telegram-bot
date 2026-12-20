@@ -54,3 +54,37 @@ async def goodbye(client: Client, message):
 
     except Exception:
         logger.exception("Goodbye failed %s", user.id)
+
+
+# ==========================================
+# WELCOME
+# ==========================================
+welcomed = {}
+
+
+@Client.on_message(filters.group & filters.new_chat_members, group=3)
+async def welcome(client: Client, message):
+    bname = (getattr(config, "BOT_USERNAME", "") or "").lstrip("@")
+    try:
+        bname = (await client.get_me()).username or bname
+    except Exception:
+        pass
+    btn = InlineKeyboardMarkup([
+        [InlineKeyboardButton("📜 Rules", url=f"https://t.me/{bname}?start=rules")],
+        [InlineKeyboardButton("📢 EPIC INDIA Channel", url=getattr(config, "CHANNEL_URL", "https://t.me/epic_india"))],
+    ])
+    for user in message.new_chat_members or []:
+        if user.is_bot:
+            continue
+        now = time.time()
+        if now - welcomed.get(user.id, 0) < 10:
+            continue
+        welcomed[user.id] = now
+        try:
+            try:
+                text = config.WELCOME_TEXT.format(mention=utils.mention(user))
+            except Exception:
+                text = f"😊 <b>Welcome {utils.mention(user)}</b>"
+            await message.reply_text(text, reply_markup=btn, disable_web_page_preview=True)
+        except Exception:
+            logger.exception("Welcome failed %s", user.id)
