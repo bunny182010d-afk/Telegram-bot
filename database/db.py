@@ -4,7 +4,9 @@ Poora SQLite layer (aiosqlite). Har call apni connection kholti hai,
 isliye koi "database is locked" drama nahi hota.
 """
 
+import json
 import logging
+import os
 import time
 
 import aiosqlite
@@ -99,7 +101,54 @@ class Database:
         async with aiosqlite.connect(self.path) as conn:
             await conn.executescript(SCHEMA)
             await conn.commit()
+        await self._import_store()
         logger.info("Database ready: %s", self.path)
+
+    # ------------------------------------------------ repo store (data/store.json)
+    # Filters aur locked words repo ki JSON file me bhi save hote hain.
+    # Startup pe file se DB me wapas load hote hain, isliye redeploy pe nahi jaate.
+    @property
+    def store_path(self):
+        return getattr(config, "STORE_PATH", os.path.join(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "store.json"))
+
+    async def _import_store(self):
+        try:
+            with open(self.store_path, encoding="utf-8") as f:
+                data = json.load(f)
+        except FileNotFoundError:
+            return
+        except Exception:
+            logger.exception("store.json read failed")
+            return
+        async with aiosqlite.connect(self.path) as conn:
+            for w in data.get("locked_words", []):
+                await conn.execute(
+                    "INSERT OR IGNORE INTO locked_words (word, added_by, added_at) VALUES (?,?,?)",
+                    (w["word"], w.get("added_by", 0), w.get("added_at", time.time())))
+            cols = ["chat_id", "trigger", "file_chat_id", "file_msg_id", "msg_type",
+                    "caption", "text_content", "created_by", "created_at"]
+            for r in data.get("filters", []):
+                await conn.execute(
+                    f"INSERT OR IGNORE INTO filters ({','.join(cols)}) VALUES ({','.join('?'*len(cols))})",
+                    [r.get(c) for c in cols])
+            await conn.commit()
+        logger.info("Loaded filters/locked words from %s", self.store_path)
+
+    async def _export_store(self):
+        try:
+            words = [dict(r) for r in await self._fetchall(
+                "SELECT word, added_by, added_at FROM locked_words ORDER BY word")]
+            fl = [dict(r) for r in await self._fetchall(
+                "SELECT * FROM filters ORDER BY chat_id, trigger")]
+            os.makedirs(os.path.dirname(self.store_path), exist_ok=True)
+            tmp = self.store_path + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump({"locked_words": words, "filters": fl}, f,
+                          ensure_ascii=False, indent=1)
+            os.replace(tmp, self.store_path)
+        except Exception:
+            logger.exception("store.json write failed")
 
     async def _fetchone(self, sql, params=()):
         async with aiosqlite.connect(self.path) as conn:
@@ -218,6 +267,7 @@ class Database:
             (chat_id, trigger, file_chat_id, file_msg_id, msg_type,
              caption, text_content, created_by or 0, time.time()),
         )
+        await self._export_store()
 
     async def get_filter(self, chat_id, trigger):
         return await self._fetchone(
@@ -237,6 +287,7 @@ class Database:
         await self._execute(
             "DELETE FROM filters WHERE chat_id=? AND trigger=?", (chat_id, trigger)
         )
+        await self._export_store()
         return True
 
     # ------------------------------------------------ locked words
@@ -249,6 +300,7 @@ class Database:
             "INSERT INTO locked_words (word, added_by, added_at) VALUES (?,?,?)",
             (word.lower(), added_by or 0, time.time()),
         )
+        await self._export_store()
         return True
 
     async def remove_locked_word(self, word) -> bool:
@@ -257,6 +309,7 @@ class Database:
         if not row:
             return False
         await self._execute("DELETE FROM locked_words WHERE word=?", (word.lower(),))
+        await self._export_store()
         return True
 
     async def list_locked_words(self):
