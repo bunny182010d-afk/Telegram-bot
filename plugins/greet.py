@@ -22,13 +22,28 @@ _recent: dict = {}
 DEDUPE_SECONDS = 15
 
 
-def _dup(user_id: int) -> bool:
+def _dup(user_id: int, kind: str = "join") -> bool:
+    """Join aur leave alag dedupe hote hain (join ke turant baad leave skip na ho)."""
+    key = (kind, user_id)
     now = time.time()
-    last = _recent.get(user_id)
+    last = _recent.get(key)
     if last and now - last < DEDUPE_SECONDS:
         return True
-    _recent[user_id] = now
+    _recent[key] = now
     return False
+
+
+async def _send_goodbye(client, chat_id: int, user):
+    """Goodbye group me bhi aur user ke DM me bhi (agar usne bot start kiya ho)."""
+    text = _goodbye_text(user)
+    try:
+        await client.send_message(chat_id, text, disable_web_page_preview=True)
+    except Exception:
+        logger.exception("goodbye (group) failed for %s", user.id)
+    try:
+        await client.send_message(user.id, text, disable_web_page_preview=True)
+    except Exception:
+        logger.info("goodbye DM failed for %s (user ne bot start nahi kiya hoga)", user.id)
 
 
 def _welcome_text(user) -> str:
@@ -110,13 +125,10 @@ async def goodbye(client: Client, message):
     user = message.left_chat_member
     if not user or user.is_bot:
         return
-    if _dup(user.id):
+    if _dup(user.id, "leave"):
         return
 
-    try:
-        await client.send_message(message.chat.id, _goodbye_text(user), disable_web_page_preview=True)
-    except Exception:
-        logger.exception("goodbye failed for %s", user.id)
+    await _send_goodbye(client, message.chat.id, user)
 
     await send_log(
         client,
@@ -177,9 +189,9 @@ async def member_update(client: Client, update):
                         enums.ChatMemberStatus.RESTRICTED,
                         enums.ChatMemberStatus.ADMINISTRATOR,
                     ):
-                if _dup(new.user.id):
+                if _dup(new.user.id, "leave"):
                     return
-                await client.send_message(chat.id, _goodbye_text(new.user), disable_web_page_preview=True)
+                await _send_goodbye(client, chat.id, new.user)
                 await send_log(
                     client,
                     "❌ <b>LEFT</b>\n"
