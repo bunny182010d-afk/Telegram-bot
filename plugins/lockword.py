@@ -128,6 +128,13 @@ async def unlock_word(client: Client, message):
         )
 
 
+@Client.on_message(filters.private & filters.command(["list"]), group=0)
+async def dm_list(client: Client, message):
+    if not await _allowed(client, message, _target_chat(message)):
+        return
+    await locked_list(client, message)
+
+
 @Client.on_message(filters.command(["locked", "lockedwords"]), group=0)
 async def locked_list(client: Client, message):
     words = await DB.list_locked_words()
