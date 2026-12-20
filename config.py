@@ -4,12 +4,22 @@ Sab settings yahin. Bot chalane se pehle niche wali values bhar do.
 Koi .env nahi chahiye, koi extra file nahi chahiye.
 """
 
+import os
+
+
+def _int(name, default=0):
+    try:
+        return int(os.environ.get(name, default))
+    except ValueError:
+        return default
+
+
 # ==========================================================
 # 1) BOT CREDENTIALS  (my.telegram.org -> API development tools)
 # ==========================================================
-API_ID = 0                          # int, e.g. 1234567
-API_HASH = "YOUR_API_HASH"          # str
-BOT_TOKEN = "YOUR_BOT_TOKEN"        # @BotFather se
+API_ID = _int("API_ID")                          # int, e.g. 1234567
+API_HASH = os.environ.get("API_HASH", "YOUR_API_HASH")          # str
+BOT_TOKEN = os.environ.get("BOT_TOKEN", "YOUR_BOT_TOKEN")        # @BotFather se
 
 # Bot ka username (bina @). Agar khali chhodo to bot khud detect kar lega.
 BOT_USERNAME = "epic_india_bot"
@@ -18,17 +28,17 @@ BOT_USERNAME = "epic_india_bot"
 # 2) CHATS
 # ==========================================================
 # Log channel (bot ko wahan admin hona chahiye). -100xxxxxxxxxx
-LOG_CHANNEL_ID = 0
+LOG_CHANNEL_ID = _int("LOG_CHANNEL_ID")
 
 # Filters/sticker saver ke liye storage chat.
 # 0 rakho to LOG_CHANNEL_ID use hoga (recommended).
 STORAGE_CHAT_ID = 0
 
 # Main group (@epic_india ka numeric id). DM se /lock karne pe word isi group pe lagega.
-MAIN_CHAT_ID = 0
+MAIN_CHAT_ID = _int("MAIN_CHAT_ID")
 
 # Owner (tu). Owner ko har group me full rights maana jayega.
-OWNER_ID = 0
+OWNER_ID = _int("OWNER_ID")
 
 # ==========================================================
 # 3) LIMITS
