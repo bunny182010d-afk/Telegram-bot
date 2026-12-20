@@ -8,7 +8,9 @@ Bot ko group me admin hona chahiye, warna Telegram member updates nahi bhejta.
 
 import logging
 
-from pyrogram import Client, enums
+import time
+
+from pyrogram import Client, enums, filters
 
 from utils import mention, now_str, send_log
 
@@ -17,6 +19,45 @@ logger = logging.getLogger(__name__)
 S = enums.ChatMemberStatus
 ADMINS = (S.ADMINISTRATOR, S.OWNER)
 IN_CHAT = (S.MEMBER, S.RESTRICTED, S.ADMINISTRATOR, S.OWNER)
+
+
+_seen: dict = {}
+
+
+def _dup(chat_id, user_id, title) -> bool:
+    now = time.time()
+    for k in [k for k, t in _seen.items() if now - t > 30]:
+        _seen.pop(k, None)
+    key = (chat_id, user_id, title)
+    if key in _seen:
+        return True
+    _seen[key] = now
+    return False
+
+
+@Client.on_message(filters.group & filters.service, group=4)
+async def service_logs(client: Client, message):
+    """Fallback: join/left service messages (agar member update na aaye)."""
+    try:
+        chat = message.chat
+        rows = []
+        for u in (message.new_chat_members or []):
+            rows.append(("➕", "JOIN", u))
+        if message.left_chat_member:
+            rows.append(("🚪", "LEFT", message.left_chat_member))
+        for icon, title, u in rows:
+            if u.is_bot and u.is_self:
+                continue
+            if _dup(chat.id, u.id, title):
+                continue
+            lines = [f"{icon} <b>{title}</b>\n", f"👤 <b>User:</b> {_who(u)}"]
+            if u.username:
+                lines.append(f"🔗 <b>Username:</b> @{u.username}")
+            lines.append(f"👥 <b>Group:</b> {chat.title}")
+            lines.append(f"🕒 <b>Time:</b> {now_str()}")
+            await send_log(client, "\n".join(lines))
+    except Exception:
+        logger.exception("service_logs failed")
 
 
 def _who(u) -> str:
@@ -52,6 +93,11 @@ async def member_logs(client: Client, update):
         elif ns == S.LEFT and os_ in IN_CHAT:
             icon, title = "🚪", "LEFT"
         if not title:
+            return
+        if _dup(chat.id, user.id, title):
+            return
+        # bot ke apne commands (/ban, /promote ...) admin_mod already log karta hai
+        if actor and actor.is_self and title in ("BAN", "UNBAN", "PROMOTION", "DEMOTION"):
             return
 
         # admin hat kar group se bhi gaya (ban/leave): sirf ban/left log hoga
