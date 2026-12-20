@@ -37,7 +37,7 @@ OWNER_ID = int(os.environ.get("OWNER_ID", "0") or 0)
 # ==========================================================
 WARN_LIMIT = 3              # 3 warns = ban
 FLOOD_LIMIT = 5             # 5 messages ...
-FLOOD_WINDOW = 20           # ... 20 seconds me
+FLOOD_WINDOW = 10           # ... 10 seconds me
 MAX_MESSAGE_LENGTH = 3000   # isse lamba message = flood warn
 
 # Night lock (media/gif/sticker/document) - 24:00 se 05:00 tak, IST
